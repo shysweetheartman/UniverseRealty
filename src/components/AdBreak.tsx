@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AdSenseUnit } from "@/components/AdSenseUnit";
 import { useSession } from "@/components/SessionProvider";
+import { adsenseConfigured } from "@/lib/ads";
 import {
   AD_REWARD_BUCKS,
   AD_WATCH_SECONDS,
@@ -67,7 +70,19 @@ export function AdBreakButton() {
   );
 }
 
-function AdBreakModal({
+function AdBreakModal(props: {
+  onClose: () => void;
+  onFinished: () => Promise<{ ok: boolean; reward: number; error?: string }>;
+}) {
+  // The top bar is a blurred, positioned ancestor, which would clip a fixed
+  // overlay rendered inside it.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(<AdBreakOverlay {...props} />, document.body);
+}
+
+function AdBreakOverlay({
   onClose,
   onFinished,
 }: {
@@ -119,12 +134,16 @@ function AdBreakModal({
         </div>
 
         <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-indigo-600/40 via-fuchsia-600/30 to-amber-400/30">
-          <div className="text-center">
-            <p className="text-2xl font-semibold">ORBITAL STORAGE CO.</p>
-            <p className="mt-1 text-sm text-indigo-100/80">
-              Warehousing your regolith since 2187.
-            </p>
-          </div>
+          {adsenseConfigured() ? (
+            <AdSenseUnit className="h-48 w-full" />
+          ) : (
+            <div className="text-center">
+              <p className="text-2xl font-semibold">ORBITAL STORAGE CO.</p>
+              <p className="mt-1 text-sm text-indigo-100/80">
+                Warehousing your regolith since 2187.
+              </p>
+            </div>
+          )}
           <span className="absolute right-3 top-3 rounded bg-black/50 px-2 py-0.5 text-[10px] uppercase tracking-widest text-white/70">
             ad
           </span>
