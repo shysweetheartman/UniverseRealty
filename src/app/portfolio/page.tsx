@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useSession } from "@/components/SessionProvider";
 import {
   MAX_UPGRADE_LEVEL,
-  formatCredits,
+  formatBucks,
   upgradeCost,
 } from "@/lib/game";
 
@@ -48,9 +48,9 @@ export default function PortfolioPage() {
   return (
     <div className="space-y-6">
       <section className="grid gap-4 sm:grid-cols-3">
-        <Stat label="Credits" value={formatCredits(user.credits)} />
-        <Stat label="Pending rent" value={formatCredits(pendingRent)} />
-        <Stat label="Portfolio value" value={formatCredits(portfolioValue)} />
+        <Stat label="Universe Bucks" value={formatBucks(user.bucks)} />
+        <Stat label="Pending rent" value={formatBucks(pendingRent)} />
+        <Stat label="Portfolio value" value={formatBucks(portfolioValue)} />
       </section>
 
       {status ? <p className="text-amber-300">{status}</p> : null}
@@ -92,16 +92,16 @@ export default function PortfolioPage() {
                   </p>
                 </div>
                 <div className="ml-auto flex flex-wrap items-center gap-6 text-sm">
-                  <Field label="Rent / day" value={formatCredits(parcel.rentPerDay)} />
-                  <Field label="Pending" value={formatCredits(parcel.pendingRent)} />
-                  <Field label="Value" value={formatCredits(parcel.value)} />
+                  <Field label="Rent / day" value={formatBucks(parcel.rentPerDay)} />
+                  <Field label="Pending" value={formatBucks(parcel.pendingRent)} />
+                  <Field label="Value" value={formatBucks(parcel.value)} />
                   <button
                     type="button"
                     disabled={maxed || busyId === parcel.id}
                     onClick={() => void upgrade(parcel.id)}
                     className="rounded-lg bg-indigo-500 px-3 py-1.5 font-medium text-white transition enabled:hover:bg-indigo-400 disabled:opacity-40"
                   >
-                    {maxed ? "Maxed" : `Upgrade ${formatCredits(cost)}`}
+                    {maxed ? "Maxed" : `Upgrade ${formatBucks(cost)}`}
                   </button>
                 </div>
               </article>

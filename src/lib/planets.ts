@@ -33,7 +33,7 @@ export const PLANET_SEEDS: PlanetSeed[] = [
     name: "Mercury",
     bodyType: "planet",
     description:
-      "Scorched dayside, frozen poles, and solar farms that never stop printing credits.",
+      "Scorched dayside, frozen poles, and solar farms that never stop printing Universe Bucks.",
     orbitAu: 0.39,
     gridSize: 20,
     basePrice: 95,

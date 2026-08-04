@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/components/SessionProvider";
-import { formatCredits } from "@/lib/game";
+import { CURRENCY_NAME, formatBucks } from "@/lib/game";
 
 const LINKS = [
   { href: "/", label: "System Map" },
@@ -13,7 +13,7 @@ const LINKS = [
 ];
 
 export function TopBar() {
-  const { user, credits, pendingRent, collectRent, logout } = useSessionBar();
+  const { user, bucks, pendingRent, collectRent, logout } = useSessionBar();
   const pathname = usePathname();
   const [collecting, setCollecting] = useState(false);
 
@@ -41,8 +41,11 @@ export function TopBar() {
         <div className="ml-auto flex items-center gap-3 text-sm">
           {user ? (
             <>
-              <span className="rounded-lg bg-emerald-400/10 px-3 py-1.5 font-mono text-emerald-200">
-                {formatCredits(credits)}
+              <span
+                title={CURRENCY_NAME}
+                className="rounded-lg bg-emerald-400/10 px-3 py-1.5 font-mono text-emerald-200"
+              >
+                {formatBucks(bucks)}
               </span>
               <button
                 type="button"
@@ -54,7 +57,7 @@ export function TopBar() {
                 }}
                 className="rounded-lg bg-indigo-500 px-3 py-1.5 font-medium text-white transition enabled:hover:bg-indigo-400 disabled:opacity-40"
               >
-                Collect {formatCredits(pendingRent)}
+                Collect {formatBucks(pendingRent)}
               </button>
               <span className="text-indigo-100/70">{user.username}</span>
               <button
@@ -81,5 +84,5 @@ export function TopBar() {
 
 function useSessionBar() {
   const session = useSession();
-  return { ...session, credits: session.user?.credits ?? 0 };
+  return { ...session, bucks: session.user?.bucks ?? 0 };
 }

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatCredits } from "@/lib/game";
+import { formatBucks } from "@/lib/game";
 
 interface Row {
   username: string;
   parcels: number;
-  credits: number;
+  bucks: number;
   portfolioValue: number;
   dailyRent: number;
 }
@@ -44,10 +44,10 @@ export default function LeaderboardPage() {
               <td>{row.username}</td>
               <td className="text-right font-mono">{row.parcels}</td>
               <td className="text-right font-mono">
-                {formatCredits(row.dailyRent)}
+                {formatBucks(row.dailyRent)}
               </td>
               <td className="text-right font-mono">
-                {formatCredits(row.portfolioValue + row.credits)}
+                {formatBucks(row.portfolioValue + row.bucks)}
               </td>
             </tr>
           ))}

@@ -19,11 +19,11 @@ export interface EconomyFailure {
 export type EconomyResult<T> = ({ ok: true } & T) | EconomyFailure;
 
 /** Tolerance mirroring `canAfford`, so a purchase may exactly drain a wallet. */
-const CREDIT_EPSILON = 1e-9;
+const BUCKS_EPSILON = 1e-9;
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-class InsufficientCredits extends Error {}
+class InsufficientBucks extends Error {}
 class Conflict extends Error {}
 
 function failure(message: string, status: number): EconomyFailure {
@@ -32,30 +32,30 @@ function failure(message: string, status: number): EconomyFailure {
 
 /**
  * Conditionally debits a wallet in a single statement so two concurrent
- * requests can never spend the same credits twice. Returns false when the
+ * requests can never spend the same bucks twice. Returns false when the
  * balance no longer covers the amount.
  */
 async function debit(db: Db, userId: string, amount: number): Promise<boolean> {
   const result = await db.user.updateMany({
-    where: { id: userId, credits: { gte: amount - CREDIT_EPSILON } },
-    data: { credits: { decrement: amount } },
+    where: { id: userId, bucks: { gte: amount - BUCKS_EPSILON } },
+    data: { bucks: { decrement: amount } },
   });
   return result.count === 1;
 }
 
-async function creditsOf(db: Db, userId: string): Promise<number> {
+async function bucksOf(db: Db, userId: string): Promise<number> {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { credits: true },
+    select: { bucks: true },
   });
-  return round2(user.credits);
+  return round2(user.bucks);
 }
 
 export async function buyParcel(
   userId: string,
   input: { slug: string; x: number; y: number },
   prisma: PrismaClient = defaultPrisma,
-): Promise<EconomyResult<{ parcel: SerializedParcel; credits: number }>> {
+): Promise<EconomyResult<{ parcel: SerializedParcel; bucks: number }>> {
   const planet = await prisma.planet.findUnique({ where: { slug: input.slug } });
   if (!planet) return failure("Unknown celestial body", 404);
   if (input.x >= planet.gridSize || input.y >= planet.gridSize) {
@@ -79,7 +79,7 @@ export async function buyParcel(
         include: { planet: true },
       });
       if (!(await debit(tx, userId, price))) {
-        throw new InsufficientCredits("Not enough credits for this parcel");
+        throw new InsufficientBucks("Not enough bucks for this parcel");
       }
       await tx.transaction.create({
         data: {
@@ -92,11 +92,11 @@ export async function buyParcel(
       return {
         ok: true as const,
         parcel: serializeParcel(parcel, new Date()),
-        credits: await creditsOf(tx, userId),
+        bucks: await bucksOf(tx, userId),
       };
     });
   } catch (error) {
-    if (error instanceof InsufficientCredits) return failure(error.message, 402);
+    if (error instanceof InsufficientBucks) return failure(error.message, 402);
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -112,7 +112,7 @@ export async function upgradeParcel(
   parcelId: string,
   prisma: PrismaClient = defaultPrisma,
 ): Promise<
-  EconomyResult<{ parcel: SerializedParcel; credits: number; banked: number }>
+  EconomyResult<{ parcel: SerializedParcel; bucks: number; banked: number }>
 > {
   const parcel = await prisma.parcel.findUnique({
     where: { id: parcelId },
@@ -149,14 +149,14 @@ export async function upgradeParcel(
       if (banked > 0) {
         await tx.user.update({
           where: { id: userId },
-          data: { credits: { increment: banked } },
+          data: { bucks: { increment: banked } },
         });
         await tx.transaction.create({
           data: { userId, parcelId: parcel.id, type: "rent", amount: banked },
         });
       }
       if (!(await debit(tx, userId, cost))) {
-        throw new InsufficientCredits("Not enough credits for this upgrade");
+        throw new InsufficientBucks("Not enough bucks for this upgrade");
       }
       await tx.transaction.create({
         data: { userId, parcelId: parcel.id, type: "upgrade", amount: -cost },
@@ -168,12 +168,12 @@ export async function upgradeParcel(
       return {
         ok: true as const,
         parcel: serializeParcel(updated, now),
-        credits: await creditsOf(tx, userId),
+        bucks: await bucksOf(tx, userId),
         banked,
       };
     });
   } catch (error) {
-    if (error instanceof InsufficientCredits) return failure(error.message, 402);
+    if (error instanceof InsufficientBucks) return failure(error.message, 402);
     if (error instanceof Conflict) return failure(error.message, 409);
     throw error;
   }
@@ -183,7 +183,7 @@ export async function collectRent(
   userId: string,
   prisma: PrismaClient = defaultPrisma,
   now: Date = new Date(),
-): Promise<EconomyResult<{ collected: number; credits: number }>> {
+): Promise<EconomyResult<{ collected: number; bucks: number }>> {
   const parcels = await prisma.parcel.findMany({
     where: { ownerId: userId },
     include: { planet: true },
@@ -214,13 +214,13 @@ export async function collectRent(
       return {
         ok: true as const,
         collected: 0,
-        credits: await creditsOf(tx, userId),
+        bucks: await bucksOf(tx, userId),
       };
     }
 
     await tx.user.update({
       where: { id: userId },
-      data: { credits: { increment: collected } },
+      data: { bucks: { increment: collected } },
     });
     await tx.transaction.create({
       data: { userId, type: "rent", amount: collected },
@@ -228,7 +228,7 @@ export async function collectRent(
     return {
       ok: true as const,
       collected,
-      credits: await creditsOf(tx, userId),
+      bucks: await bucksOf(tx, userId),
     };
   });
 }

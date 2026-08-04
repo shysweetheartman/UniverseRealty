@@ -44,7 +44,11 @@ export const MAX_UPGRADE_LEVEL = 5;
 /** Rent stops accruing once a parcel has banked this many seconds of yield. */
 export const RENT_ACCRUAL_CAP_SECONDS = 24 * 60 * 60;
 
-export const STARTING_CREDITS = 2500;
+export const STARTING_BUCKS = 2500;
+
+/** The one and only currency of the tradable universe. */
+export const CURRENCY_NAME = "Universe Bucks";
+export const CURRENCY_SYMBOL = "UB";
 
 /**
  * Deterministic 32-bit hash so every client renders the same universe without
@@ -140,15 +144,15 @@ export function portfolioValue(owned: OwnedParcel[]): number {
   );
 }
 
-export function canAfford(credits: number, price: number): boolean {
-  return credits + 1e-9 >= price;
+export function canAfford(bucks: number, price: number): boolean {
+  return bucks + 1e-9 >= price;
 }
 
-export function formatCredits(amount: number): string {
+export function formatBucks(amount: number): string {
   return `${amount.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })} CC`;
+  })} ${CURRENCY_SYMBOL}`;
 }
 
 export function round2(value: number): number {

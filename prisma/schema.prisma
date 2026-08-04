@@ -11,7 +11,7 @@ model User {
   id           String   @id @default(cuid())
   username     String   @unique
   passwordHash String
-  credits      Float    @default(2500)
+  bucks        Float    @default(2500)
   createdAt    DateTime @default(now())
 
   parcels      Parcel[]
@@ -19,8 +19,8 @@ model User {
 }
 
 model Planet {
-  id             String  @id @default(cuid())
-  slug           String  @unique
+  id             String @id @default(cuid())
+  slug           String @unique
   name           String
   bodyType       String
   description    String
@@ -34,18 +34,18 @@ model Planet {
 }
 
 model Parcel {
-  id           String   @id @default(cuid())
-  planet       Planet   @relation(fields: [planetId], references: [id])
-  planetId     String
-  x            Int
-  y            Int
-  rarity       String
-  upgradeLevel Int      @default(0)
+  id            String   @id @default(cuid())
+  planet        Planet   @relation(fields: [planetId], references: [id])
+  planetId      String
+  x             Int
+  y             Int
+  rarity        String
+  upgradeLevel  Int      @default(0)
   purchasePrice Float
-  purchasedAt  DateTime @default(now())
-  collectedAt  DateTime @default(now())
-  owner        User     @relation(fields: [ownerId], references: [id])
-  ownerId      String
+  purchasedAt   DateTime @default(now())
+  collectedAt   DateTime @default(now())
+  owner         User     @relation(fields: [ownerId], references: [id])
+  ownerId       String
 
   transactions Transaction[]
 

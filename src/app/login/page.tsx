@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/components/SessionProvider";
-import { STARTING_CREDITS, formatCredits } from "@/lib/game";
+import { STARTING_BUCKS, formatBucks } from "@/lib/game";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -40,7 +40,7 @@ export default function LoginPage() {
           {mode === "register" ? "Create your account" : "Welcome back"}
         </h1>
         <p className="text-sm text-indigo-100/70">
-          New landlords start with {formatCredits(STARTING_CREDITS)}.
+          New landlords start with {formatBucks(STARTING_BUCKS)}.
         </p>
         <label className="block text-sm">
           <span className="text-indigo-200/60">Username</span>

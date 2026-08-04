@@ -20,7 +20,7 @@ export async function GET() {
     user: {
       id: user.id,
       username: user.username,
-      credits: round2(user.credits),
+      bucks: round2(user.bucks),
     },
     parcels: parcels.map((parcel) => serializeParcel(parcel, now)),
     pendingRent: totalAccruedRent(owned, now),

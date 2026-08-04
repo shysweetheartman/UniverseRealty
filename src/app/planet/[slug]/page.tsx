@@ -5,7 +5,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "@/components/SessionProvider";
 import {
   RARITY_RENT_MULTIPLIER,
-  formatCredits,
+  formatBucks,
   parcelPrice,
   rarityFor,
   rentPerDay,
@@ -117,7 +117,7 @@ export default function PlanetPage({
           <p className="text-sm text-indigo-100/70">{planet.description}</p>
         </div>
         <div className="ml-auto text-right text-sm">
-          <p className="font-mono">{formatCredits(planet.basePrice)} base</p>
+          <p className="font-mono">{formatBucks(planet.basePrice)} base</p>
           <p className="text-indigo-200/60">{planet.rentMultiplier}x yield</p>
         </div>
       </div>
@@ -198,12 +198,12 @@ export default function PlanetPage({
               <dl className="space-y-1 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-indigo-200/60">Price</dt>
-                  <dd className="font-mono">{formatCredits(selectedPrice)}</dd>
+                  <dd className="font-mono">{formatBucks(selectedPrice)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-indigo-200/60">Rent / day</dt>
                   <dd className="font-mono">
-                    {formatCredits(
+                    {formatBucks(
                       rentPerDay(planet, {
                         rarity: selectedRarity,
                         upgradeLevel: selectedOwner?.upgradeLevel ?? 0,
@@ -230,7 +230,7 @@ export default function PlanetPage({
                   disabled={busy}
                   className="w-full rounded-lg bg-indigo-500 px-4 py-2 font-medium text-white transition enabled:hover:bg-indigo-400 disabled:opacity-40"
                 >
-                  {busy ? "Filing deed…" : `Claim for ${formatCredits(selectedPrice)}`}
+                  {busy ? "Filing deed…" : `Claim for ${formatBucks(selectedPrice)}`}
                 </button>
               ) : (
                 <Link

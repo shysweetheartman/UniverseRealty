@@ -12,6 +12,6 @@ export async function POST() {
 
   return NextResponse.json({
     collected: result.collected,
-    credits: result.credits,
+    bucks: result.bucks,
   });
 }

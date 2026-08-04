@@ -29,17 +29,17 @@ beforeEach(async () => {
   await prisma.user.deleteMany();
 });
 
-async function makeUser(credits: number): Promise<string> {
+async function makeUser(bucks: number): Promise<string> {
   const user = await prisma.user.create({
-    data: { username: `u${Math.random().toString(36).slice(2)}`, passwordHash: "x", credits },
+    data: { username: `u${Math.random().toString(36).slice(2)}`, passwordHash: "x", bucks },
   });
   return user.id;
 }
 
-function creditsOf(userId: string): Promise<number> {
+function bucksOf(userId: string): Promise<number> {
   return prisma.user
-    .findUniqueOrThrow({ where: { id: userId }, select: { credits: true } })
-    .then((user) => round2(user.credits));
+    .findUniqueOrThrow({ where: { id: userId }, select: { bucks: true } })
+    .then((user) => round2(user.bucks));
 }
 
 const LUNA_BASE = 60;
@@ -55,7 +55,7 @@ describe("buyParcel", () => {
     const result = await buyParcel(userId, { slug: "luna", x: 2, y: 3 }, prisma);
 
     expect(result.ok).toBe(true);
-    expect(await creditsOf(userId)).toBe(round2(1000 - price));
+    expect(await bucksOf(userId)).toBe(round2(1000 - price));
     expect(await prisma.parcel.count()).toBe(1);
     expect(await prisma.transaction.count({ where: { type: "purchase" } })).toBe(1);
   });
@@ -77,7 +77,7 @@ describe("buyParcel", () => {
     const result = await buyParcel(userId, { slug: "luna", x: 1, y: 1 }, prisma);
     expect(result).toMatchObject({ ok: false, status: 402 });
     expect(await prisma.parcel.count()).toBe(0);
-    expect(await creditsOf(userId)).toBe(10);
+    expect(await bucksOf(userId)).toBe(10);
   });
 
   it("lets only one of two concurrent buyers claim the same parcel", async () => {
@@ -98,7 +98,7 @@ describe("buyParcel", () => {
       buyParcel(userId, { slug: "luna", x: 7, y: 7 }, prisma),
     ]);
     expect(results.some((result) => !result.ok)).toBe(true);
-    expect(await creditsOf(userId)).toBeGreaterThanOrEqual(0);
+    expect(await bucksOf(userId)).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -123,7 +123,7 @@ describe("upgradeParcel", () => {
       rentMultiplier: 1,
       gridSize: 24,
     };
-    const before = await creditsOf(userId);
+    const before = await bucksOf(userId);
     const cost = upgradeCost(planet, { rarity: parcel.rarity, upgradeLevel: 0 });
 
     const result = await upgradeParcel(userId, parcel.id, prisma);
@@ -136,7 +136,7 @@ describe("upgradeParcel", () => {
       new Date(),
     );
     expect(result.banked).toBeCloseTo(expectedBanked, 2);
-    expect(await creditsOf(userId)).toBeCloseTo(before + result.banked - cost, 2);
+    expect(await bucksOf(userId)).toBeCloseTo(before + result.banked - cost, 2);
 
     const stored = await prisma.parcel.findUniqueOrThrow({ where: { id: parcel.id } });
     expect(stored.upgradeLevel).toBe(1);
@@ -146,7 +146,7 @@ describe("upgradeParcel", () => {
   it("charges exactly once when the same upgrade is requested twice at once", async () => {
     const userId = await makeUser(5000);
     const parcel = await ownedParcel(userId, 9, 9);
-    const before = await creditsOf(userId);
+    const before = await bucksOf(userId);
     const cost = upgradeCost(
       { slug: "luna", basePrice: LUNA_BASE, rentMultiplier: 1, gridSize: 24 },
       { rarity: parcel.rarity, upgradeLevel: 0 },
@@ -160,7 +160,7 @@ describe("upgradeParcel", () => {
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     const stored = await prisma.parcel.findUniqueOrThrow({ where: { id: parcel.id } });
     expect(stored.upgradeLevel).toBe(1);
-    expect(await creditsOf(userId)).toBeCloseTo(before - cost, 2);
+    expect(await bucksOf(userId)).toBeCloseTo(before - cost, 2);
   });
 
   it("refuses upgrades on parcels owned by someone else and on maxed parcels", async () => {
@@ -186,8 +186,8 @@ describe("upgradeParcel", () => {
   it("refuses an upgrade the wallet cannot cover", async () => {
     const userId = await makeUser(5000);
     const parcel = await ownedParcel(userId, 11, 11);
-    await prisma.user.update({ where: { id: userId }, data: { credits: 1 } });
-    const before = await creditsOf(userId);
+    await prisma.user.update({ where: { id: userId }, data: { bucks: 1 } });
+    const before = await bucksOf(userId);
 
     expect(await upgradeParcel(userId, parcel.id, prisma)).toMatchObject({
       ok: false,
@@ -195,7 +195,7 @@ describe("upgradeParcel", () => {
     });
     const stored = await prisma.parcel.findUniqueOrThrow({ where: { id: parcel.id } });
     expect(stored.upgradeLevel).toBe(0);
-    expect(await creditsOf(userId)).toBe(before);
+    expect(await bucksOf(userId)).toBe(before);
   });
 });
 
@@ -209,12 +209,12 @@ describe("collectRent", () => {
       where: { id: bought.parcel.id },
       data: { collectedAt: anHourAgo },
     });
-    const before = await creditsOf(userId);
+    const before = await bucksOf(userId);
 
     const first = await collectRent(userId, prisma);
     if (!first.ok) throw new Error(first.message);
     expect(first.collected).toBeGreaterThan(0);
-    expect(await creditsOf(userId)).toBeCloseTo(before + first.collected, 2);
+    expect(await bucksOf(userId)).toBeCloseTo(before + first.collected, 2);
 
     const second = await collectRent(userId, prisma);
     if (!second.ok) throw new Error(second.message);
@@ -229,7 +229,7 @@ describe("collectRent", () => {
       where: { id: bought.parcel.id },
       data: { collectedAt: new Date(Date.now() - 12 * 3600_000) },
     });
-    const before = await creditsOf(userId);
+    const before = await bucksOf(userId);
 
     const results = await Promise.all([
       collectRent(userId, prisma),
@@ -239,7 +239,7 @@ describe("collectRent", () => {
       (sum, result) => sum + (result.ok ? result.collected : 0),
       0,
     );
-    expect(await creditsOf(userId)).toBeCloseTo(before + paid, 2);
+    expect(await bucksOf(userId)).toBeCloseTo(before + paid, 2);
     expect(results.filter((result) => result.ok && result.collected > 0)).toHaveLength(1);
   });
 
@@ -248,7 +248,7 @@ describe("collectRent", () => {
     expect(await collectRent(userId, prisma)).toMatchObject({
       ok: true,
       collected: 0,
-      credits: 100,
+      bucks: 100,
     });
   });
 });

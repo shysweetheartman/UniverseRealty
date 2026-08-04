@@ -3,7 +3,7 @@ import { z } from "zod";
 import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { jsonError, parseBody } from "@/lib/api";
 import { prisma } from "@/lib/db";
-import { STARTING_CREDITS } from "@/lib/game";
+import { STARTING_BUCKS } from "@/lib/game";
 
 const schema = z.object({
   username: z
@@ -27,12 +27,12 @@ export async function POST(request: Request) {
     data: {
       username,
       passwordHash: hashPassword(body.data.password),
-      credits: STARTING_CREDITS,
+      bucks: STARTING_BUCKS,
     },
   });
   await setSessionCookie(user.id);
 
   return NextResponse.json({
-    user: { id: user.id, username: user.username, credits: user.credits },
+    user: { id: user.id, username: user.username, bucks: user.bucks },
   });
 }

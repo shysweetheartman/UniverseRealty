@@ -13,7 +13,7 @@ import type { SerializedParcel } from "@/lib/portfolio";
 export interface SessionUser {
   id: string;
   username: string;
-  credits: number;
+  bucks: number;
 }
 
 interface SessionState {

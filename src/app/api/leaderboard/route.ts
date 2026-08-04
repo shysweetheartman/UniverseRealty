@@ -13,7 +13,7 @@ export async function GET() {
     return {
       username: user.username,
       parcels: owned.length,
-      credits: round2(user.credits),
+      bucks: round2(user.bucks),
       portfolioValue: portfolioValue(owned),
       dailyRent: round2(
         owned.reduce(
@@ -25,7 +25,7 @@ export async function GET() {
   });
 
   rows.sort(
-    (a, b) => b.portfolioValue + b.credits - (a.portfolioValue + a.credits),
+    (a, b) => b.portfolioValue + b.bucks - (a.portfolioValue + a.bucks),
   );
 
   return NextResponse.json({ leaderboard: rows.slice(0, 25) });
