@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { portfolioValue, totalAccruedRent } from "@/lib/game";
+import { portfolioValue, round2, totalAccruedRent } from "@/lib/game";
 import { serializeParcel, toOwnedParcel } from "@/lib/portfolio";
 
 export async function GET() {
@@ -17,7 +17,11 @@ export async function GET() {
   const owned = parcels.map(toOwnedParcel);
 
   return NextResponse.json({
-    user: { id: user.id, username: user.username, credits: user.credits },
+    user: {
+      id: user.id,
+      username: user.username,
+      credits: round2(user.credits),
+    },
     parcels: parcels.map((parcel) => serializeParcel(parcel, now)),
     pendingRent: totalAccruedRent(owned, now),
     portfolioValue: portfolioValue(owned),

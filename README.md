@@ -39,7 +39,7 @@ Open http://localhost:3000, create an account (new landlords start with
 | --- | --- |
 | `npm run dev` | Dev server |
 | `npm run build` / `npm start` | Production build and serve |
-| `npm test` | Vitest unit tests for the economy |
+| `npm test` | Vitest unit tests plus economy integration tests (each spins up a throwaway SQLite database) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run db:push` / `npm run db:seed` | Sync schema / seed planets |
@@ -49,6 +49,7 @@ Open http://localhost:3000, create an account (new landlords start with
 ```
 prisma/schema.prisma   User, Planet, Parcel, Transaction
 src/lib/game.ts        Pure economy: rarity, pricing, upgrades, rent accrual
+src/lib/economy.ts     Transactional buy / upgrade / collect against the database
 src/lib/planets.ts     Seed data for the tradable universe
 src/app/api/*          Auth, planets, buy, upgrade, rent collection, leaderboard
 src/app/*              System map, planet grid, portfolio, leaderboard, login

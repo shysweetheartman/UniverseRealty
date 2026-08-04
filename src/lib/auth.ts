@@ -6,7 +6,12 @@ export const SESSION_COOKIE = "ur_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 function sessionSecret(): string {
-  return process.env.SESSION_SECRET ?? "universe-realty-dev-secret";
+  const secret = process.env.SESSION_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET must be set in production");
+  }
+  return "universe-realty-dev-secret";
 }
 
 export function hashPassword(password: string): string {
@@ -24,28 +29,40 @@ export function verifyPassword(password: string, stored: string): boolean {
   return timingSafeEqual(candidate, expected);
 }
 
-export function signSession(userId: string): string {
-  const signature = createHmac("sha256", sessionSecret())
-    .update(userId)
-    .digest("hex");
-  return `${userId}.${signature}`;
+function sign(payload: string): string {
+  return createHmac("sha256", sessionSecret()).update(payload).digest("hex");
 }
 
-export function readSession(token: string | undefined): string | null {
+export function signSession(
+  userId: string,
+  now: Date = new Date(),
+): string {
+  const expiresAt = now.getTime() + SESSION_MAX_AGE_SECONDS * 1000;
+  const payload = `${userId}.${expiresAt}`;
+  return `${payload}.${sign(payload)}`;
+}
+
+/** Returns the user id carried by a well-signed, unexpired token. */
+export function readSession(
+  token: string | undefined,
+  now: Date = new Date(),
+): string | null {
   if (!token) return null;
-  const separator = token.lastIndexOf(".");
-  if (separator <= 0) return null;
-  const userId = token.slice(0, separator);
-  const signature = token.slice(separator + 1);
-  const expected = createHmac("sha256", sessionSecret())
-    .update(userId)
-    .digest("hex");
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const [userId, expiresAt, signature] = parts;
+  if (!userId) return null;
+
+  const expected = sign(`${userId}.${expiresAt}`);
   if (
     signature.length !== expected.length ||
     !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
   ) {
     return null;
   }
+
+  const expiry = Number(expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= now.getTime()) return null;
   return userId;
 }
 
