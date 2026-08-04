@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import {
   adRewardStatus,
+  marathonStatus,
   portfolioValue,
   round2,
   totalAccruedRent,
@@ -31,5 +32,10 @@ export async function GET() {
     pendingRent: totalAccruedRent(owned, now),
     portfolioValue: portfolioValue(owned),
     adReward: adRewardStatus(user.adRewardAt, now),
+    marathon: marathonStatus(
+      user.marathonStartedAt,
+      user.marathonWatched,
+      now,
+    ),
   });
 }

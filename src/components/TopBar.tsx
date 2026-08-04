@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AdBreakButton } from "@/components/AdBreak";
+import { AdMarathonButton } from "@/components/AdMarathon";
 import { useSession } from "@/components/SessionProvider";
 import { CURRENCY_NAME, formatBucks } from "@/lib/game";
 
@@ -61,6 +62,7 @@ export function TopBar() {
                 Collect {formatBucks(pendingRent)}
               </button>
               <AdBreakButton />
+              <AdMarathonButton />
               <span className="text-indigo-100/70">{user.username}</span>
               <button
                 type="button"

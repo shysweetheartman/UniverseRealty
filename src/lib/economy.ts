@@ -3,10 +3,15 @@ import { prisma as defaultPrisma } from "@/lib/db";
 import {
   AD_REWARD_BUCKS,
   AD_REWARD_COOLDOWN_SECONDS,
+  MARATHON_ADS,
+  MARATHON_COOLDOWN_SECONDS,
+  MARATHON_MIN_SECONDS_BETWEEN_ADS,
   MAX_UPGRADE_LEVEL,
   accruedRent,
   adRewardStatus,
   type AdRewardStatus,
+  marathonStatus,
+  type MarathonStatus,
   parcelPrice,
   rarityFor,
   round2,
@@ -230,6 +235,123 @@ export async function claimAdReward(
     bucks: round2(user.bucks),
     adReward: adRewardStatus(user.adRewardAt, now),
   };
+}
+
+type MarathonResult = EconomyResult<{
+  bucks: number;
+  marathon: MarathonStatus;
+}>;
+
+async function marathonOf(
+  prisma: PrismaClient,
+  userId: string,
+  now: Date,
+): Promise<{ bucks: number; marathon: MarathonStatus } | null> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { bucks: true, marathonStartedAt: true, marathonWatched: true },
+  });
+  if (!user) return null;
+
+  return {
+    bucks: round2(user.bucks),
+    marathon: marathonStatus(
+      user.marathonStartedAt,
+      user.marathonWatched,
+      now,
+    ),
+  };
+}
+
+/**
+ * Opens a marathon run. Only one run per cooldown window is allowed, which is
+ * what caps the marathon's payout at `MARATHON_ADS` bucks a day — enforced by
+ * the update's `where` clause so two taps cannot open two runs.
+ */
+export async function startMarathon(
+  userId: string,
+  prisma: PrismaClient = defaultPrisma,
+  now: Date = new Date(),
+): Promise<MarathonResult> {
+  const staleBefore = new Date(
+    now.getTime() - MARATHON_COOLDOWN_SECONDS * 1000,
+  );
+
+  const started = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      OR: [
+        { marathonStartedAt: null },
+        { marathonStartedAt: { lte: staleBefore } },
+      ],
+    },
+    data: { marathonStartedAt: now, marathonWatched: 0, marathonRewardAt: null },
+  });
+
+  const state = await marathonOf(prisma, userId, now);
+  if (!state) return failure("Sign in to watch a marathon", 401);
+
+  if (started.count !== 1) {
+    // An unfinished run from this window is resumable; a finished one is not.
+    if (state.marathon.active) return { ok: true, ...state };
+
+    return failure(
+      `Next marathon unlocks in ${state.marathon.secondsUntilNextRun}s`,
+      429,
+    );
+  }
+
+  return { ok: true, ...state };
+}
+
+/**
+ * Pays out one spot of a marathon. The run length, the run's own cooldown and a
+ * minimum gap between spots all live in the `where` clause, so a client looping
+ * this endpoint cannot outrun the cap.
+ */
+export async function claimMarathonAd(
+  userId: string,
+  prisma: PrismaClient = defaultPrisma,
+  now: Date = new Date(),
+): Promise<EconomyResult<{ reward: number; bucks: number; marathon: MarathonStatus }>> {
+  const runStartedAfter = new Date(
+    now.getTime() - MARATHON_COOLDOWN_SECONDS * 1000,
+  );
+  const gapBefore = new Date(
+    now.getTime() - MARATHON_MIN_SECONDS_BETWEEN_ADS * 1000,
+  );
+
+  const claimed = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      marathonStartedAt: { gt: runStartedAfter },
+      marathonWatched: { lt: MARATHON_ADS },
+      OR: [{ marathonRewardAt: null }, { marathonRewardAt: { lte: gapBefore } }],
+    },
+    data: {
+      bucks: { increment: AD_REWARD_BUCKS },
+      marathonWatched: { increment: 1 },
+      marathonRewardAt: now,
+    },
+  });
+
+  const state = await marathonOf(prisma, userId, now);
+  if (!state) return failure("Sign in to watch a marathon", 401);
+
+  if (claimed.count !== 1) {
+    return failure(
+      state.marathon.remaining === 0
+        ? "Marathon complete"
+        : "That spot came too fast to count",
+      429,
+    );
+  }
+
+  await prisma.transaction.create({
+    data: { userId, type: "ad_marathon", amount: AD_REWARD_BUCKS },
+  });
+
+  return { ok: true, reward: AD_REWARD_BUCKS, ...state };
 }
 
 export async function collectRent(

@@ -31,6 +31,13 @@ accrues every second whether you are online or not.
 
   Neither product server-verifies the view, so the cooldown — not the timer or
   the callback — is what bounds the payout rate.
+- **Auto-play** — a toggle (remembered per browser) that opens the next break by
+  itself the moment the cooldown resets. Google's rewarded policy expects the
+  viewer to opt into each ad, so it ships off by default.
+- **Ad marathon** — sixty spots back to back, a buck each, with an exit button
+  that keeps everything earned so far. The run length is the cap here rather
+  than a timer, so a run is openable once every 24 hours and the server also
+  refuses spots that land closer together than a person could watch them.
 - **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
 ## Views
