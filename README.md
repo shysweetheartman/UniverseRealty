@@ -22,6 +22,16 @@ accrues every second whether you are online or not.
   `where` clause, so replaying `POST /api/ads/reward` cannot mint bucks.
 - **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
+## Views
+
+Both game views are 3D (react-three-fiber), client-only via `next/dynamic`:
+
+- `SystemScene` — overhead solar system; bodies sit on log-spaced orbits and
+  clicking one opens its parcel grid.
+- `PlanetScene` — overhead parcel grid rendered as one `instancedMesh`; claimed
+  plots rise a storey per upgrade level. The flat CSS grid (`ParcelGrid`) stays
+  available behind a toggle as the keyboard-navigable fallback.
+
 ## Stack
 
 Next.js 15 (App Router) · TypeScript · Tailwind · Prisma + SQLite · Vitest.
