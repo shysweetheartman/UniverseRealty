@@ -1,7 +1,14 @@
 import type { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { buyParcel, collectRent, upgradeParcel } from "@/lib/economy";
 import {
+  buyParcel,
+  claimAdReward,
+  collectRent,
+  upgradeParcel,
+} from "@/lib/economy";
+import {
+  AD_REWARD_BUCKS,
+  AD_REWARD_COOLDOWN_SECONDS,
   MAX_UPGRADE_LEVEL,
   accruedRent,
   parcelPrice,
@@ -196,6 +203,58 @@ describe("upgradeParcel", () => {
     const stored = await prisma.parcel.findUniqueOrThrow({ where: { id: parcel.id } });
     expect(stored.upgradeLevel).toBe(0);
     expect(await bucksOf(userId)).toBe(before);
+  });
+});
+
+describe("claimAdReward", () => {
+  it("pays a buck for the first sponsored break", async () => {
+    const userId = await makeUser(100);
+    const result = await claimAdReward(userId, prisma);
+    if (!result.ok) throw new Error(result.message);
+
+    expect(result.reward).toBe(AD_REWARD_BUCKS);
+    expect(await bucksOf(userId)).toBe(100 + AD_REWARD_BUCKS);
+    expect(result.adReward.available).toBe(false);
+    expect(result.adReward.secondsRemaining).toBe(AD_REWARD_COOLDOWN_SECONDS);
+    expect(await prisma.transaction.count({ where: { type: "ad_reward" } })).toBe(1);
+  });
+
+  it("refuses a second break inside the cooldown", async () => {
+    const userId = await makeUser(100);
+    const now = new Date();
+    await claimAdReward(userId, prisma, now);
+
+    const tooSoon = await claimAdReward(
+      userId,
+      prisma,
+      new Date(now.getTime() + (AD_REWARD_COOLDOWN_SECONDS - 1) * 1000),
+    );
+    expect(tooSoon).toMatchObject({ ok: false, status: 429 });
+    expect(await bucksOf(userId)).toBe(100 + AD_REWARD_BUCKS);
+  });
+
+  it("pays again once the cooldown has elapsed", async () => {
+    const userId = await makeUser(100);
+    const now = new Date();
+    await claimAdReward(userId, prisma, now);
+
+    const later = await claimAdReward(
+      userId,
+      prisma,
+      new Date(now.getTime() + AD_REWARD_COOLDOWN_SECONDS * 1000),
+    );
+    expect(later.ok).toBe(true);
+    expect(await bucksOf(userId)).toBe(100 + 2 * AD_REWARD_BUCKS);
+  });
+
+  it("pays only once when the same break is claimed twice at once", async () => {
+    const userId = await makeUser(100);
+    const results = await Promise.all([
+      claimAdReward(userId, prisma),
+      claimAdReward(userId, prisma),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(await bucksOf(userId)).toBe(100 + AD_REWARD_BUCKS);
   });
 });
 

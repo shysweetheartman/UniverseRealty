@@ -17,6 +17,9 @@ accrues every second whether you are online or not.
   rarityMultiplier * (1 + 0.4 * upgradeLevel)` per second, banked up to a
   24-hour cap until you collect.
 - **Upgrades** — five levels per parcel, each costing twice the previous one.
+- **Sponsored breaks** — watch a 15-second ad for 1 UB, once every ten minutes.
+  The cooldown lives on `User.adRewardAt` and is enforced by the update's own
+  `where` clause, so replaying `POST /api/ads/reward` cannot mint bucks.
 - **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
 ## Stack
@@ -53,6 +56,6 @@ prisma/schema.prisma   User, Planet, Parcel, Transaction
 src/lib/game.ts        Pure economy: rarity, pricing, upgrades, rent accrual
 src/lib/economy.ts     Transactional buy / upgrade / collect against the database
 src/lib/planets.ts     Seed data for the tradable universe
-src/app/api/*          Auth, planets, buy, upgrade, rent collection, leaderboard
+src/app/api/*          Auth, planets, buy, upgrade, rent collection, ad rewards, leaderboard
 src/app/*              System map, planet grid, portfolio, leaderboard, login
 ```
