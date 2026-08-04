@@ -51,10 +51,30 @@ export const AD_REWARD_BUCKS = 1;
 export const AD_REWARD_COOLDOWN_SECONDS = 10 * 60;
 export const AD_WATCH_SECONDS = 15;
 
+/**
+ * Ad marathon: a run of back-to-back spots, one buck each. The run length caps
+ * the payout instead of a timer, so marathons themselves are day-limited, and
+ * spots have to be at least this far apart to stop a client looping the
+ * endpoint faster than a human could watch.
+ */
+export const MARATHON_ADS = 60;
+export const MARATHON_COOLDOWN_SECONDS = 24 * 60 * 60;
+export const MARATHON_MIN_SECONDS_BETWEEN_ADS = 10;
+
 export interface AdRewardStatus {
   available: boolean;
   secondsRemaining: number;
   nextAvailableAt: string | null;
+}
+
+export interface MarathonStatus {
+  /** Ads already paid out in the current run. */
+  watched: number;
+  remaining: number;
+  /** A run is live until all its spots are watched or the day rolls over. */
+  active: boolean;
+  canStart: boolean;
+  secondsUntilNextRun: number;
 }
 
 /** When the next sponsored break unlocks for a landlord. */
@@ -76,6 +96,29 @@ export function adRewardStatus(
     available: secondsRemaining === 0,
     secondsRemaining,
     nextAvailableAt: readyAt.toISOString(),
+  };
+}
+
+/** Where a landlord stands in the marathon they last started. */
+export function marathonStatus(
+  startedAt: Date | null,
+  watched: number,
+  now: Date,
+): MarathonStatus {
+  const remaining = Math.max(0, MARATHON_ADS - watched);
+  const secondsSinceStart = startedAt
+    ? (now.getTime() - startedAt.getTime()) / 1000
+    : Infinity;
+  const expired = secondsSinceStart >= MARATHON_COOLDOWN_SECONDS;
+
+  return {
+    watched,
+    remaining,
+    active: !expired && remaining > 0,
+    canStart: expired,
+    secondsUntilNextRun: expired
+      ? 0
+      : Math.ceil(MARATHON_COOLDOWN_SECONDS - secondsSinceStart),
   };
 }
 

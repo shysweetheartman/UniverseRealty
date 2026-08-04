@@ -3,12 +3,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   buyParcel,
   claimAdReward,
+  claimMarathonAd,
   collectRent,
+  startMarathon,
   upgradeParcel,
 } from "@/lib/economy";
 import {
   AD_REWARD_BUCKS,
   AD_REWARD_COOLDOWN_SECONDS,
+  MARATHON_ADS,
+  MARATHON_COOLDOWN_SECONDS,
+  MARATHON_MIN_SECONDS_BETWEEN_ADS,
   MAX_UPGRADE_LEVEL,
   accruedRent,
   parcelPrice,
@@ -255,6 +260,122 @@ describe("claimAdReward", () => {
     ]);
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     expect(await bucksOf(userId)).toBe(100 + AD_REWARD_BUCKS);
+  });
+});
+
+describe("ad marathon", () => {
+  /** A spot far enough after `from` that the gap check passes. */
+  const nextSpot = (from: Date, spot: number) =>
+    new Date(from.getTime() + spot * MARATHON_MIN_SECONDS_BETWEEN_ADS * 1000);
+
+  it("pays a buck per spot for the length of the run", async () => {
+    const userId = await makeUser(0);
+    const start = new Date();
+    await startMarathon(userId, prisma, start);
+
+    for (let spot = 1; spot <= 3; spot++) {
+      const result = await claimMarathonAd(userId, prisma, nextSpot(start, spot));
+      if (!result.ok) throw new Error(result.message);
+      expect(result.marathon.watched).toBe(spot);
+      expect(result.marathon.remaining).toBe(MARATHON_ADS - spot);
+    }
+
+    expect(await bucksOf(userId)).toBe(3 * AD_REWARD_BUCKS);
+    expect(
+      await prisma.transaction.count({ where: { type: "ad_marathon" } }),
+    ).toBe(3);
+  });
+
+  it("stops paying once the run is spent", async () => {
+    const userId = await makeUser(0);
+    const start = new Date();
+    await startMarathon(userId, prisma, start);
+
+    for (let spot = 1; spot <= MARATHON_ADS; spot++) {
+      const result = await claimMarathonAd(userId, prisma, nextSpot(start, spot));
+      expect(result.ok).toBe(true);
+    }
+
+    const extra = await claimMarathonAd(
+      userId,
+      prisma,
+      nextSpot(start, MARATHON_ADS + 1),
+    );
+    expect(extra).toMatchObject({ ok: false, status: 429 });
+    expect(await bucksOf(userId)).toBe(MARATHON_ADS * AD_REWARD_BUCKS);
+  });
+
+  it("rejects spots that arrive faster than a human could watch", async () => {
+    const userId = await makeUser(0);
+    const start = new Date();
+    await startMarathon(userId, prisma, start);
+    await claimMarathonAd(userId, prisma, nextSpot(start, 1));
+
+    const tooFast = await claimMarathonAd(
+      userId,
+      prisma,
+      new Date(
+        start.getTime() +
+          (MARATHON_MIN_SECONDS_BETWEEN_ADS + 1) * 1000,
+      ),
+    );
+    expect(tooFast).toMatchObject({ ok: false, status: 429 });
+    expect(await bucksOf(userId)).toBe(AD_REWARD_BUCKS);
+  });
+
+  it("pays one spot when the same one is claimed twice at once", async () => {
+    const userId = await makeUser(0);
+    await startMarathon(userId, prisma);
+
+    const results = await Promise.all([
+      claimMarathonAd(userId, prisma),
+      claimMarathonAd(userId, prisma),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(await bucksOf(userId)).toBe(AD_REWARD_BUCKS);
+  });
+
+  it("resumes an unfinished run instead of restarting it", async () => {
+    const userId = await makeUser(0);
+    const start = new Date();
+    await startMarathon(userId, prisma, start);
+    await claimMarathonAd(userId, prisma, nextSpot(start, 1));
+
+    const resumed = await startMarathon(userId, prisma, nextSpot(start, 2));
+    if (!resumed.ok) throw new Error(resumed.message);
+    expect(resumed.marathon).toMatchObject({
+      watched: 1,
+      remaining: MARATHON_ADS - 1,
+      active: true,
+    });
+  });
+
+  it("refuses a fresh run until the day is up, then allows one", async () => {
+    const userId = await makeUser(0);
+    const start = new Date();
+    await startMarathon(userId, prisma, start);
+    for (let spot = 1; spot <= MARATHON_ADS; spot++) {
+      await claimMarathonAd(userId, prisma, nextSpot(start, spot));
+    }
+
+    const sameDay = await startMarathon(
+      userId,
+      prisma,
+      new Date(start.getTime() + (MARATHON_COOLDOWN_SECONDS - 1) * 1000),
+    );
+    expect(sameDay).toMatchObject({ ok: false, status: 429 });
+
+    const nextDay = await startMarathon(
+      userId,
+      prisma,
+      new Date(start.getTime() + MARATHON_COOLDOWN_SECONDS * 1000),
+    );
+    if (!nextDay.ok) throw new Error(nextDay.message);
+    expect(nextDay.marathon).toMatchObject({
+      watched: 0,
+      remaining: MARATHON_ADS,
+      active: true,
+    });
   });
 });
 

@@ -15,6 +15,10 @@ model User {
   createdAt    DateTime @default(now())
   adRewardAt   DateTime?
 
+  marathonStartedAt DateTime?
+  marathonWatched   Int      @default(0)
+  marathonRewardAt  DateTime?
+
   parcels      Parcel[]
   transactions Transaction[]
 }
