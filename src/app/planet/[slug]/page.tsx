@@ -1,7 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { ParcelGrid } from "@/components/ParcelGrid";
+import {
+  RARITY_COLOR,
+  parcelKey,
+  type ClaimedParcel,
+  type ParcelCoords,
+} from "@/components/parcels";
 import { useSession } from "@/components/SessionProvider";
 import {
   RARITY_RENT_MULTIPLIER,
@@ -11,6 +19,17 @@ import {
   rentPerDay,
   type Rarity,
 } from "@/lib/game";
+
+// three.js has no business running during SSR.
+const PlanetScene = dynamic(
+  () => import("@/components/PlanetScene").then((module) => module.PlanetScene),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="p-6 text-indigo-100/60">Rendering the surface…</p>
+    ),
+  },
+);
 
 interface PlanetDetail {
   slug: string;
@@ -24,23 +43,7 @@ interface PlanetDetail {
   color: string;
 }
 
-interface ClaimedParcel {
-  id: string;
-  x: number;
-  y: number;
-  rarity: Rarity;
-  upgradeLevel: number;
-  ownerId: string;
-  ownerName: string;
-}
-
-const RARITY_COLOR: Record<Rarity, string> = {
-  common: "#64748b",
-  uncommon: "#22c55e",
-  rare: "#3b82f6",
-  epic: "#a855f7",
-  legendary: "#f59e0b",
-};
+type ViewMode = "3d" | "flat";
 
 export default function PlanetPage({
   params,
@@ -50,15 +53,20 @@ export default function PlanetPage({
   const { slug } = use(params);
   const { user, refresh } = useSession();
   const [planet, setPlanet] = useState<PlanetDetail | null>(null);
+  const [missing, setMissing] = useState(false);
   const [claimed, setClaimed] = useState<ClaimedParcel[]>([]);
   const [viewerId, setViewerId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<{ x: number; y: number } | null>(null);
+  const [selected, setSelected] = useState<ParcelCoords | null>(null);
+  const [view, setView] = useState<ViewMode>("3d");
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const response = await fetch(`/api/planets/${slug}`, { cache: "no-store" });
-    if (!response.ok) return;
+    if (!response.ok) {
+      setMissing(true);
+      return;
+    }
     const data = await response.json();
     setPlanet(data.planet);
     setClaimed(data.claimed ?? []);
@@ -71,22 +79,11 @@ export default function PlanetPage({
 
   const claimedByKey = useMemo(() => {
     const map = new Map<string, ClaimedParcel>();
-    for (const parcel of claimed) map.set(`${parcel.x}:${parcel.y}`, parcel);
+    for (const parcel of claimed) map.set(parcelKey(parcel.x, parcel.y), parcel);
     return map;
   }, [claimed]);
 
-  if (!planet) return <p className="text-indigo-100/60">Approaching orbit…</p>;
-
-  const selectedRarity = selected
-    ? rarityFor(planet.slug, selected.x, selected.y)
-    : null;
-  const selectedOwner = selected
-    ? claimedByKey.get(`${selected.x}:${selected.y}`)
-    : undefined;
-  const selectedPrice =
-    selectedRarity !== null ? parcelPrice(planet, selectedRarity) : 0;
-
-  async function buy() {
+  const buy = useCallback(async () => {
     if (!selected) return;
     setBusy(true);
     setStatus(null);
@@ -103,7 +100,29 @@ export default function PlanetPage({
     }
     setStatus("Parcel claimed.");
     await Promise.all([load(), refresh()]);
+  }, [load, refresh, selected, slug]);
+
+  if (missing) {
+    return (
+      <p className="text-indigo-100/70">
+        No such celestial body.{" "}
+        <Link href="/" className="text-indigo-300 underline">
+          Back to the system map
+        </Link>
+        .
+      </p>
+    );
   }
+  if (!planet) return <p className="text-indigo-100/60">Approaching orbit…</p>;
+
+  const selectedRarity = selected
+    ? rarityFor(planet.slug, selected.x, selected.y)
+    : null;
+  const selectedOwner = selected
+    ? claimedByKey.get(parcelKey(selected.x, selected.y))
+    : undefined;
+  const selectedPrice =
+    selectedRarity !== null ? parcelPrice(planet, selectedRarity) : 0;
 
   return (
     <div className="space-y-6">
@@ -123,49 +142,62 @@ export default function PlanetPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="panel overflow-x-auto p-4">
-          <div
-            className="grid gap-[2px]"
-            style={{
-              gridTemplateColumns: `repeat(${planet.gridSize}, minmax(0, 1fr))`,
-            }}
-          >
-            {Array.from({ length: planet.gridSize * planet.gridSize }).map(
-              (_, index) => {
-                const x = index % planet.gridSize;
-                const y = Math.floor(index / planet.gridSize);
-                const owned = claimedByKey.get(`${x}:${y}`);
-                const rarity = rarityFor(planet.slug, x, y);
-                const isSelected = selected?.x === x && selected?.y === y;
-                const mine = owned && owned.ownerId === viewerId;
-                return (
-                  <button
-                    key={`${x}:${y}`}
-                    type="button"
-                    aria-label={`Parcel ${x},${y} (${rarity})`}
-                    onClick={() => setSelected({ x, y })}
-                    className={`aspect-square rounded-[2px] transition ${
-                      isSelected ? "ring-2 ring-white" : ""
-                    }`}
-                    style={{
-                      background: owned
-                        ? mine
-                          ? "#34d399"
-                          : "#ef4444"
-                        : RARITY_COLOR[rarity],
-                      opacity: owned ? 1 : 0.55,
-                    }}
-                  />
-                );
-              },
-            )}
+        <div className="panel p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="flex rounded-lg border border-white/15 p-0.5 text-xs">
+              {(["3d", "flat"] as ViewMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setView(mode)}
+                  className={`rounded-md px-2.5 py-1 uppercase tracking-widest transition ${
+                    view === mode
+                      ? "bg-white/15 text-white"
+                      : "text-indigo-100/60 hover:bg-white/10"
+                  }`}
+                >
+                  {mode === "3d" ? "3D surface" : "Flat grid"}
+                </button>
+              ))}
+            </div>
+            {view === "3d" ? (
+              <p className="text-xs text-indigo-100/50">
+                Drag to orbit · scroll to zoom · click a plot to inspect it
+              </p>
+            ) : null}
           </div>
+
+          {view === "3d" ? (
+            <div className="h-[26rem] overflow-hidden rounded-xl sm:h-[34rem]">
+              <PlanetScene
+                slug={planet.slug}
+                gridSize={planet.gridSize}
+                surfaceColor={planet.color}
+                claimed={claimedByKey}
+                viewerId={viewerId}
+                selected={selected}
+                onSelect={setSelected}
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <ParcelGrid
+                slug={planet.slug}
+                gridSize={planet.gridSize}
+                claimed={claimedByKey}
+                viewerId={viewerId}
+                selected={selected}
+                onSelect={setSelected}
+              />
+            </div>
+          )}
+
           <div className="mt-4 flex flex-wrap gap-3 text-xs text-indigo-100/70">
             {(Object.keys(RARITY_COLOR) as Rarity[]).map((rarity) => (
               <span key={rarity} className="flex items-center gap-1.5">
                 <span
                   className="h-3 w-3 rounded-[2px]"
-                  style={{ background: RARITY_COLOR[rarity], opacity: 0.55 }}
+                  style={{ background: RARITY_COLOR[rarity] }}
                 />
                 {rarity} ({RARITY_RENT_MULTIPLIER[rarity]}x rent)
               </span>
@@ -182,7 +214,7 @@ export default function PlanetPage({
         <aside className="panel h-fit p-5">
           {!selected || !selectedRarity ? (
             <p className="text-sm text-indigo-100/70">
-              Select a parcel on the grid to inspect it.
+              Select a parcel to inspect it.
             </p>
           ) : (
             <div className="space-y-3">
@@ -212,10 +244,16 @@ export default function PlanetPage({
                   </dd>
                 </div>
                 {selectedOwner ? (
-                  <div className="flex justify-between">
-                    <dt className="text-indigo-200/60">Owner</dt>
-                    <dd>{selectedOwner.ownerName}</dd>
-                  </div>
+                  <>
+                    <div className="flex justify-between">
+                      <dt className="text-indigo-200/60">Owner</dt>
+                      <dd>{selectedOwner.ownerName}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt className="text-indigo-200/60">Level</dt>
+                      <dd className="font-mono">{selectedOwner.upgradeLevel}</dd>
+                    </div>
+                  </>
                 ) : null}
               </dl>
 

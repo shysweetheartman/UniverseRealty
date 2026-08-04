@@ -1,8 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatBucks } from "@/lib/game";
+
+// three.js has no business running during SSR.
+const SystemScene = dynamic(
+  () => import("@/components/SystemScene").then((module) => module.SystemScene),
+  {
+    ssr: false,
+    loading: () => (
+      <p className="p-6 text-indigo-100/60">Plotting the orbits…</p>
+    ),
+  },
+);
 
 interface PlanetSummary {
   slug: string;
@@ -19,6 +32,7 @@ interface PlanetSummary {
 }
 
 export default function SystemMapPage() {
+  const router = useRouter();
   const [planets, setPlanets] = useState<PlanetSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -43,6 +57,19 @@ export default function SystemMapPage() {
       {loading ? (
         <p className="text-indigo-100/60">Scanning the system…</p>
       ) : (
+        <>
+        <section className="panel p-4">
+          <div className="h-[22rem] overflow-hidden rounded-xl sm:h-[30rem]">
+            <SystemScene
+              bodies={planets}
+              onSelect={(slug) => router.push(`/planet/${slug}`)}
+            />
+          </div>
+          <p className="mt-3 text-xs text-indigo-100/50">
+            Drag to orbit · scroll to zoom · click a body to survey its parcels
+          </p>
+        </section>
+
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {planets.map((planet) => (
             <Link
@@ -84,6 +111,7 @@ export default function SystemMapPage() {
             </Link>
           ))}
         </section>
+        </>
       )}
     </div>
   );
