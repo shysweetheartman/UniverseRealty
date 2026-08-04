@@ -1,8 +1,12 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/lib/db";
 import {
+  AD_REWARD_BUCKS,
+  AD_REWARD_COOLDOWN_SECONDS,
   MAX_UPGRADE_LEVEL,
   accruedRent,
+  adRewardStatus,
+  type AdRewardStatus,
   parcelPrice,
   rarityFor,
   round2,
@@ -177,6 +181,55 @@ export async function upgradeParcel(
     if (error instanceof Conflict) return failure(error.message, 409);
     throw error;
   }
+}
+
+/**
+ * Pays out a sponsored break. The cooldown is enforced by the update's own
+ * `where` clause, so replaying the request cannot mint extra bucks.
+ */
+export async function claimAdReward(
+  userId: string,
+  prisma: PrismaClient = defaultPrisma,
+  now: Date = new Date(),
+): Promise<
+  EconomyResult<{ reward: number; bucks: number; adReward: AdRewardStatus }>
+> {
+  const readyBefore = new Date(
+    now.getTime() - AD_REWARD_COOLDOWN_SECONDS * 1000,
+  );
+
+  const claimed = await prisma.user.updateMany({
+    where: {
+      id: userId,
+      OR: [{ adRewardAt: null }, { adRewardAt: { lte: readyBefore } }],
+    },
+    data: { bucks: { increment: AD_REWARD_BUCKS }, adRewardAt: now },
+  });
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { bucks: true, adRewardAt: true },
+  });
+  if (!user) return failure("Sign in to watch a sponsored break", 401);
+
+  if (claimed.count !== 1) {
+    const status = adRewardStatus(user.adRewardAt, now);
+    return failure(
+      `Next sponsored break unlocks in ${status.secondsRemaining}s`,
+      429,
+    );
+  }
+
+  await prisma.transaction.create({
+    data: { userId, type: "ad_reward", amount: AD_REWARD_BUCKS },
+  });
+
+  return {
+    ok: true,
+    reward: AD_REWARD_BUCKS,
+    bucks: round2(user.bucks),
+    adReward: adRewardStatus(user.adRewardAt, now),
+  };
 }
 
 export async function collectRent(

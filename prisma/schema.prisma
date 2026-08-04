@@ -13,6 +13,7 @@ model User {
   passwordHash String
   bucks        Float    @default(2500)
   createdAt    DateTime @default(now())
+  adRewardAt   DateTime?
 
   parcels      Parcel[]
   transactions Transaction[]

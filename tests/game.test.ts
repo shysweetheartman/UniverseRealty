@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  AD_REWARD_COOLDOWN_SECONDS,
   BASE_RENT_PER_SECOND,
   MAX_UPGRADE_LEVEL,
   RARITIES,
   RENT_ACCRUAL_CAP_SECONDS,
   accruedRent,
+  adRewardStatus,
   canAfford,
   formatBucks,
   hashCoordinates,
@@ -179,5 +181,32 @@ describe("portfolio and helpers", () => {
   it("formats bucks with two decimals and a thousands separator", () => {
     expect(formatBucks(1234.5)).toBe("1,234.50 UB");
     expect(formatBucks(0)).toBe("0.00 UB");
+  });
+});
+
+describe("sponsored breaks", () => {
+  const now = new Date("2200-01-01T00:00:00Z");
+
+  it("is available to a landlord who has never watched one", () => {
+    expect(adRewardStatus(null, now)).toEqual({
+      available: true,
+      secondsRemaining: 0,
+      nextAvailableAt: null,
+    });
+  });
+
+  it("counts down the cooldown and unlocks exactly on time", () => {
+    const watchedAt = new Date(now.getTime() - 60_000);
+    const status = adRewardStatus(watchedAt, now);
+    expect(status.available).toBe(false);
+    expect(status.secondsRemaining).toBe(AD_REWARD_COOLDOWN_SECONDS - 60);
+
+    const readyAt = new Date(
+      watchedAt.getTime() + AD_REWARD_COOLDOWN_SECONDS * 1000,
+    );
+    expect(adRewardStatus(watchedAt, readyAt)).toMatchObject({
+      available: true,
+      secondsRemaining: 0,
+    });
   });
 });

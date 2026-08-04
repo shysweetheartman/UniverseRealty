@@ -46,6 +46,39 @@ export const RENT_ACCRUAL_CAP_SECONDS = 24 * 60 * 60;
 
 export const STARTING_BUCKS = 2500;
 
+/** Sponsored break: watch the full spot, pocket a buck, wait ten minutes. */
+export const AD_REWARD_BUCKS = 1;
+export const AD_REWARD_COOLDOWN_SECONDS = 10 * 60;
+export const AD_WATCH_SECONDS = 15;
+
+export interface AdRewardStatus {
+  available: boolean;
+  secondsRemaining: number;
+  nextAvailableAt: string | null;
+}
+
+/** When the next sponsored break unlocks for a landlord. */
+export function adRewardStatus(
+  lastRewardAt: Date | null,
+  now: Date,
+): AdRewardStatus {
+  if (!lastRewardAt) {
+    return { available: true, secondsRemaining: 0, nextAvailableAt: null };
+  }
+  const readyAt = new Date(
+    lastRewardAt.getTime() + AD_REWARD_COOLDOWN_SECONDS * 1000,
+  );
+  const secondsRemaining = Math.max(
+    0,
+    Math.ceil((readyAt.getTime() - now.getTime()) / 1000),
+  );
+  return {
+    available: secondsRemaining === 0,
+    secondsRemaining,
+    nextAvailableAt: readyAt.toISOString(),
+  };
+}
+
 /** The one and only currency of the tradable universe. */
 export const CURRENCY_NAME = "Universe Bucks";
 export const CURRENCY_SYMBOL = "UB";
