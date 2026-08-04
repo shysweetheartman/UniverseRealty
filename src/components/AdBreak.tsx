@@ -134,16 +134,16 @@ function AdBreakOverlay({
         </div>
 
         <div className="relative flex h-48 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-indigo-600/40 via-fuchsia-600/30 to-amber-400/30">
+          <div className="text-center">
+            <p className="text-2xl font-semibold">ORBITAL STORAGE CO.</p>
+            <p className="mt-1 text-sm text-indigo-100/80">
+              Warehousing your regolith since 2187.
+            </p>
+          </div>
+          {/* Layered over the house ad so an unfilled unit shows artwork, not a void. */}
           {adsenseConfigured() ? (
-            <AdSenseUnit className="h-48 w-full" />
-          ) : (
-            <div className="text-center">
-              <p className="text-2xl font-semibold">ORBITAL STORAGE CO.</p>
-              <p className="mt-1 text-sm text-indigo-100/80">
-                Warehousing your regolith since 2187.
-              </p>
-            </div>
-          )}
+            <AdSenseUnit className="absolute inset-0 h-full w-full" />
+          ) : null}
           <span className="absolute right-3 top-3 rounded bg-black/50 px-2 py-0.5 text-[10px] uppercase tracking-widest text-white/70">
             ad
           </span>

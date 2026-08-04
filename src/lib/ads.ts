@@ -10,6 +10,11 @@
 export const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? "";
 export const ADSENSE_SLOT = process.env.NEXT_PUBLIC_ADSENSE_SLOT ?? "";
 
+/**
+ * A web slot is bare digits. AdMob unit ids (`ca-app-pub-…/…`) never serve in a
+ * browser, so anything else falls back to the placeholder rather than rendering
+ * an `<ins>` that can only stay blank.
+ */
 export function adsenseConfigured(): boolean {
-  return ADSENSE_CLIENT.startsWith("pub-") && ADSENSE_SLOT.length > 0;
+  return ADSENSE_CLIENT.startsWith("pub-") && /^\d+$/.test(ADSENSE_SLOT);
 }
