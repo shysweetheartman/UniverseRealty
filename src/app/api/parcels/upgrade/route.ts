@@ -18,7 +18,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     parcel: result.parcel,
-    credits: result.credits,
+    bucks: result.bucks,
     banked: result.banked,
   });
 }

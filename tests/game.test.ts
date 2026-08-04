@@ -6,7 +6,7 @@ import {
   RENT_ACCRUAL_CAP_SECONDS,
   accruedRent,
   canAfford,
-  formatCredits,
+  formatBucks,
   hashCoordinates,
   parcelPrice,
   portfolioValue,
@@ -176,8 +176,8 @@ describe("portfolio and helpers", () => {
     expect(canAfford(209.99, 210)).toBe(false);
   });
 
-  it("formats credits with two decimals and a thousands separator", () => {
-    expect(formatCredits(1234.5)).toBe("1,234.50 CC");
-    expect(formatCredits(0)).toBe("0.00 CC");
+  it("formats bucks with two decimals and a thousands separator", () => {
+    expect(formatBucks(1234.5)).toBe("1,234.50 UB");
+    expect(formatBucks(0)).toBe("0.00 UB");
   });
 });

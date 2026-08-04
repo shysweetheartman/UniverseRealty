@@ -6,6 +6,8 @@ accrues every second whether you are online or not.
 
 ## Gameplay
 
+- **Universe Bucks (UB)** — the only currency in the system. Rent, parcel
+  prices and upgrade costs are all denominated in it.
 - **System map** — nine celestial bodies (Luna through Pluto). The further out,
   the pricier the land and the fatter the yield multiplier.
 - **Parcels** — each planet is a `gridSize x gridSize` grid. Rarity is derived
@@ -15,7 +17,7 @@ accrues every second whether you are online or not.
   rarityMultiplier * (1 + 0.4 * upgradeLevel)` per second, banked up to a
   24-hour cap until you collect.
 - **Upgrades** — five levels per parcel, each costing twice the previous one.
-- **Leaderboard** — ranks landlords by credits plus portfolio value.
+- **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
 ## Stack
 
@@ -31,7 +33,7 @@ npm run dev
 ```
 
 Open http://localhost:3000, create an account (new landlords start with
-2,500 CC) and claim your first plot.
+2,500 UB) and claim your first plot.
 
 ## Scripts
 

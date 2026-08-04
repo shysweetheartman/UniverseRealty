@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatCredits } from "@/lib/game";
+import { formatBucks } from "@/lib/game";
 
 interface PlanetSummary {
   slug: string;
@@ -35,8 +35,8 @@ export default function SystemMapPage() {
         <h1 className="text-3xl font-semibold">Own the solar system.</h1>
         <p className="mt-2 max-w-2xl text-indigo-100/70">
           Universe Realty turns every celestial body into a grid of tradable
-          parcels. Claim land, upgrade your holdings and collect rent every
-          second, whether you are logged in or not.
+          parcels. Claim land, upgrade your holdings and collect rent in
+          Universe Bucks every second, whether you are logged in or not.
         </p>
       </section>
 
@@ -68,7 +68,7 @@ export default function SystemMapPage() {
               <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
                 <div>
                   <dt className="text-indigo-200/50">From</dt>
-                  <dd className="font-mono">{formatCredits(planet.basePrice)}</dd>
+                  <dd className="font-mono">{formatBucks(planet.basePrice)}</dd>
                 </div>
                 <div>
                   <dt className="text-indigo-200/50">Yield</dt>

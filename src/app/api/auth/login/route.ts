@@ -22,6 +22,6 @@ export async function POST(request: Request) {
   await setSessionCookie(user.id);
 
   return NextResponse.json({
-    user: { id: user.id, username: user.username, credits: user.credits },
+    user: { id: user.id, username: user.username, bucks: user.bucks },
   });
 }
