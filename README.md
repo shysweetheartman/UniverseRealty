@@ -20,6 +20,13 @@ accrues every second whether you are online or not.
 - **Sponsored breaks** — watch a 15-second ad for 1 UB, once every ten minutes.
   The cooldown lives on `User.adRewardAt` and is enforced by the update's own
   `where` clause, so replaying `POST /api/ads/reward` cannot mint bucks.
+
+  The spot is a real AdSense display unit when `NEXT_PUBLIC_ADSENSE_CLIENT` and
+  `NEXT_PUBLIC_ADSENSE_SLOT` are set (both are public page values), otherwise an
+  in-house placeholder renders. AdSense has no rewarded format or completion
+  callback for the web, so watch time is unverifiable and the cooldown — not the
+  timer — is what bounds the payout rate. `public/ads.txt` declares the
+  publisher, which AdSense requires before it will serve.
 - **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
 ## Views

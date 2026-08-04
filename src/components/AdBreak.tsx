@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AdSenseUnit } from "@/components/AdSenseUnit";
 import { useSession } from "@/components/SessionProvider";
+import { adsenseConfigured } from "@/lib/ads";
 import {
   AD_REWARD_BUCKS,
   AD_WATCH_SECONDS,
@@ -67,7 +70,19 @@ export function AdBreakButton() {
   );
 }
 
-function AdBreakModal({
+function AdBreakModal(props: {
+  onClose: () => void;
+  onFinished: () => Promise<{ ok: boolean; reward: number; error?: string }>;
+}) {
+  // The top bar is a blurred, positioned ancestor, which would clip a fixed
+  // overlay rendered inside it.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+  return createPortal(<AdBreakOverlay {...props} />, document.body);
+}
+
+function AdBreakOverlay({
   onClose,
   onFinished,
 }: {
@@ -125,6 +140,10 @@ function AdBreakModal({
               Warehousing your regolith since 2187.
             </p>
           </div>
+          {/* Layered over the house ad so an unfilled unit shows artwork, not a void. */}
+          {adsenseConfigured() ? (
+            <AdSenseUnit className="absolute inset-0 h-full w-full" />
+          ) : null}
           <span className="absolute right-3 top-3 rounded bg-black/50 px-2 py-0.5 text-[10px] uppercase tracking-widest text-white/70">
             ad
           </span>
