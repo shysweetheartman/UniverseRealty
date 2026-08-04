@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AdSenseUnit } from "@/components/AdSenseUnit";
 import { useSession } from "@/components/SessionProvider";
-import { adsenseConfigured } from "@/lib/ads";
+import { adsenseConfigured, rewardedConfigured } from "@/lib/ads";
+import { requestRewardedAd } from "@/lib/adPlacement";
 import {
   AD_REWARD_BUCKS,
   AD_WATCH_SECONDS,
@@ -40,11 +41,47 @@ function useCooldown(nextAvailableAt: string | null): number {
   return remaining;
 }
 
+/**
+ * `rewarded` hands the break to Google's rewarded placement; `house` runs the
+ * timed in-house spot, which is also where an unavailable rewarded ad lands.
+ */
+type Phase = "idle" | "rewarded" | "house" | "result";
+
 export function AdBreakButton() {
   const { user, adReward, claimAdReward } = useSession();
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [result, setResult] = useState("");
   const remaining = useCooldown(adReward.nextAvailableAt);
   const ready = adReward.available || remaining === 0;
+
+  const start = async () => {
+    if (!rewardedConfigured()) {
+      setPhase("house");
+      return;
+    }
+
+    setPhase("rewarded");
+    const outcome = await requestRewardedAd();
+
+    if (outcome === "unavailable") {
+      setPhase("house");
+      return;
+    }
+
+    if (outcome === "dismissed") {
+      setResult("Break skipped — no reward this time.");
+      setPhase("result");
+      return;
+    }
+
+    const claim = await claimAdReward();
+    setResult(
+      claim.ok
+        ? `Sponsor paid out ${formatBucks(claim.reward)}.`
+        : (claim.error ?? "No reward this time"),
+    );
+    setPhase("result");
+  };
 
   if (!user) return null;
 
@@ -52,21 +89,63 @@ export function AdBreakButton() {
     <>
       <button
         type="button"
-        disabled={!ready}
-        onClick={() => setOpen(true)}
+        disabled={!ready || phase === "rewarded"}
+        onClick={() => void start()}
         className="rounded-lg border border-amber-300/40 bg-amber-400/10 px-3 py-1.5 font-medium text-amber-200 transition enabled:hover:bg-amber-400/20 disabled:opacity-40"
       >
-        {ready
-          ? `Watch ad +${formatBucks(AD_REWARD_BUCKS)}`
-          : `Next ad ${formatCountdown(remaining)}`}
+        {phase === "rewarded"
+          ? "Loading ad…"
+          : ready
+            ? `Watch ad +${formatBucks(AD_REWARD_BUCKS)}`
+            : `Next ad ${formatCountdown(remaining)}`}
       </button>
-      {open ? (
+      {phase === "house" ? (
         <AdBreakModal
-          onClose={() => setOpen(false)}
+          onClose={() => setPhase("idle")}
           onFinished={claimAdReward}
         />
       ) : null}
+      {phase === "result" ? (
+        <RewardedResult message={result} onClose={() => setPhase("idle")} />
+      ) : null}
     </>
+  );
+}
+
+/**
+ * Google's rewarded placement renders its own full-screen creative, so all this
+ * has to report is the payout.
+ */
+function RewardedResult({
+  message,
+  onClose,
+}: {
+  message: string;
+  onClose: () => void;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Sponsored break result"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+    >
+      <div className="panel w-full max-w-sm space-y-4 p-6 text-center">
+        <p className="text-sm text-emerald-300">{message}</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="w-full rounded-lg bg-indigo-500 px-4 py-2 font-medium text-white transition hover:bg-indigo-400"
+        >
+          Back to the universe
+        </button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

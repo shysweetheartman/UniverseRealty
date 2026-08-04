@@ -21,12 +21,16 @@ accrues every second whether you are online or not.
   The cooldown lives on `User.adRewardAt` and is enforced by the update's own
   `where` clause, so replaying `POST /api/ads/reward` cannot mint bucks.
 
-  The spot is a real AdSense display unit when `NEXT_PUBLIC_ADSENSE_CLIENT` and
-  `NEXT_PUBLIC_ADSENSE_SLOT` are set (both are public page values), otherwise an
-  in-house placeholder renders. AdSense has no rewarded format or completion
-  callback for the web, so watch time is unverifiable and the cooldown — not the
-  timer — is what bounds the payout rate. `public/ads.txt` declares the
-  publisher, which AdSense requires before it will serve.
+  With `NEXT_PUBLIC_H5_REWARDED=true` the break is a Google H5 Games Ads
+  rewarded placement (the Ad Placement API — AdMob's rewarded SDK is app-only),
+  and only its `viewed` outcome claims the reward. Anything else falls back to
+  the timed in-house spot, which decorates itself with an AdSense display unit
+  when `NEXT_PUBLIC_ADSENSE_CLIENT`/`NEXT_PUBLIC_ADSENSE_SLOT` are set. All
+  three are public page values, not secrets, and `public/ads.txt` declares the
+  publisher, which Google requires before it will serve.
+
+  Neither product server-verifies the view, so the cooldown — not the timer or
+  the callback — is what bounds the payout rate.
 - **Leaderboard** — ranks landlords by Universe Bucks plus portfolio value.
 
 ## Views
