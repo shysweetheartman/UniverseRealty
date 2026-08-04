@@ -1,0 +1,67 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  credits      Float    @default(2500)
+  createdAt    DateTime @default(now())
+
+  parcels      Parcel[]
+  transactions Transaction[]
+}
+
+model Planet {
+  id             String  @id @default(cuid())
+  slug           String  @unique
+  name           String
+  bodyType       String
+  description    String
+  orbitAu        Float
+  gridSize       Int
+  basePrice      Float
+  rentMultiplier Float
+  color          String
+
+  parcels Parcel[]
+}
+
+model Parcel {
+  id           String   @id @default(cuid())
+  planet       Planet   @relation(fields: [planetId], references: [id])
+  planetId     String
+  x            Int
+  y            Int
+  rarity       String
+  upgradeLevel Int      @default(0)
+  purchasePrice Float
+  purchasedAt  DateTime @default(now())
+  collectedAt  DateTime @default(now())
+  owner        User     @relation(fields: [ownerId], references: [id])
+  ownerId      String
+
+  transactions Transaction[]
+
+  @@unique([planetId, x, y])
+  @@index([ownerId])
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  parcel    Parcel?  @relation(fields: [parcelId], references: [id])
+  parcelId  String?
+  type      String
+  amount    Float
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #05060f;
+  --foreground: #e6e8ff;
+}
+
+body {
+  color: var(--foreground);
+  background:
+    radial-gradient(circle at 15% 10%, rgba(94, 62, 175, 0.35), transparent 45%),
+    radial-gradient(circle at 85% 20%, rgba(20, 120, 180, 0.3), transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(180, 60, 120, 0.22), transparent 45%),
+    var(--background);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+.starfield::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, #fff, transparent),
+    radial-gradient(1px 1px at 70% 15%, #cfd8ff, transparent),
+    radial-gradient(1px 1px at 40% 70%, #fff, transparent),
+    radial-gradient(1px 1px at 85% 60%, #9fb8ff, transparent),
+    radial-gradient(1px 1px at 10% 85%, #fff, transparent),
+    radial-gradient(1px 1px at 60% 45%, #e0e7ff, transparent);
+  opacity: 0.6;
+}
+
+.panel {
+  @apply rounded-2xl border border-white/10 bg-white/5 backdrop-blur-sm;
+}
